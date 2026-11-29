@@ -1,1 +1,684 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>HTMLBox</title>
+<style>
+:root{
+  --bg:#000; --card:#1c1c1e; --card2:#2c2c2e; --line:#2a2a2d; --text:#fff; --muted:#8e8e93;
+  --accent:#4c8dff; --accent2:#b25cff; --danger:#ff453a; --ok:#30d158;
+  --sat:env(safe-area-inset-top,0px); --sab:env(safe-area-inset-bottom,0px);
+  --sal:env(safe-area-inset-left,0px); --sar:env(safe-area-inset-right,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);overscroll-behavior:none;
+  font:16px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+input,textarea,select{font:inherit;color:inherit}
+[hidden]{display:none!important}
+#app{height:100%;display:flex;flex-direction:column;padding-left:var(--sal);padding-right:var(--sar)}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:calc(var(--sat) + 12px) 20px 10px}
+.brand{font-weight:800;font-size:19px;letter-spacing:.2px;background:linear-gradient(90deg,#4cc9ff,var(--accent2));
+  -webkit-background-clip:text;background-clip:text;color:transparent;margin-right:auto;min-width:110px}
+.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px;gap:2px}
+.seg button{padding:10px 20px;border-radius:999px;font-weight:600;color:#d1d1d6}
+.seg button.on{background:#0b0b0c;color:var(--accent)}
+.pill{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 4px 4px 14px}
+.pill .n{color:var(--muted);font-weight:600;font-size:14px;padding-right:4px}
+.plus{width:42px;height:42px;border-radius:50%;background:#fff;color:#000;font-size:28px;line-height:42px;text-align:center;font-weight:400}
+.search{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:0 16px;height:50px;min-width:210px;flex:0 1 330px}
+.search input{background:none;border:0;outline:0;width:100%;font-size:17px}
+.search input::placeholder{color:#6d6d72}
+.search svg{flex:none;opacity:.9}
+#scroller{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:6px 20px calc(var(--sab) + 28px)}
+h1{font-size:40px;margin:14px 0 14px;letter-spacing:-.5px}
+.card{background:var(--card);border-radius:26px;overflow:hidden}
+.row{display:flex;align-items:center;gap:16px;padding:16px 18px;border-bottom:1px solid var(--line);cursor:pointer}
+.row:last-child{border-bottom:0}
+.row:active{background:#232326}
+.ico{flex:none;width:52px;height:52px;border-radius:14px;background:#17233d;display:grid;place-items:center}
+.ico svg{fill:var(--accent)}
+.rmain{flex:1;min-width:0}
+.rname{font-size:20px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rmeta{color:var(--muted);font-size:14px;margin-top:3px}
+.ibtn{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;color:var(--muted)}
+.ibtn:active{background:var(--card2)}
+.ibtn.fav{color:#ffd60a}
+.empty{padding:56px 24px;text-align:center;color:var(--muted)}
+.empty h2{color:var(--text);margin:0 0 8px;font-size:24px}
+.empty .cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:22px}
+.btn{background:var(--accent);color:#fff;padding:14px 22px;border-radius:14px;font-weight:600}
+.btn.sec{background:var(--card2)}
+.btn.danger{background:var(--danger)}
+.sect{margin:0 0 22px}
+.sect h3{margin:0 0 8px 8px;font-size:13px;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);font-weight:600}
+.set{display:flex;align-items:center;gap:14px;padding:16px 18px;border-bottom:1px solid var(--line)}
+.set:last-child{border-bottom:0}
+.set .l{flex:1}
+.set .l small{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+.set select{background:var(--card2);border:0;border-radius:10px;padding:10px 12px;font-size:16px}
+.set input[type=range]{width:180px}
+.sw{position:relative;width:54px;height:32px;border-radius:999px;background:#39393d;flex:none;transition:.15s}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:.15s}
+.sw.on{background:var(--ok)}.sw.on::after{left:25px}
+/* overlays */
+.ov{position:fixed;left:0;right:0;top:0;bottom:0;background:var(--bg);z-index:20;display:flex;flex-direction:column}
+#editor{top:var(--vt,0px);height:var(--vh,100%);bottom:auto}
+.ebar{display:flex;align-items:center;gap:6px;padding:calc(var(--sat) + 8px) 12px 8px;border-bottom:1px solid var(--line);background:#0b0b0c}
+.ebar .name{flex:1;min-width:0;text-align:center;font-weight:600;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:10px}
+.ebar .tb{padding:11px 16px;border-radius:12px;color:var(--accent);font-weight:600}
+.ebar .tb:active{background:var(--card2)}
+.ebar .tb.run{background:var(--accent);color:#fff}
+.ebar .tb[disabled]{opacity:.35}
+#code{flex:1;width:100%;resize:none;border:0;outline:0;background:#0a0a0b;color:#e6e6ea;padding:16px 18px;
+  font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:var(--fs,15px);line-height:1.5;tab-size:2;
+  -webkit-text-size-adjust:100%;caret-color:var(--accent)}
+.qbar{display:flex;gap:6px;overflow-x:auto;padding:8px 10px calc(var(--sab) + 8px);background:#0b0b0c;border-top:1px solid var(--line)}
+.qbar button{flex:none;min-width:46px;padding:11px 12px;background:var(--card2);border-radius:10px;font-family:ui-monospace,Menlo,monospace;font-size:17px}
+.qbar button:active{background:#3a3a3e}
+.qbar .note{flex:1}
+#runner{background:#000;z-index:30}
+#frame{flex:1;width:100%;border:0;background:#fff}
+.grab{position:absolute;top:0;left:50%;transform:translateX(-50%);width:120px;height:34px;display:grid;place-items:start center;z-index:3;padding-top:calc(var(--sat) + 6px)}
+.grab i{display:block;width:56px;height:6px;border-radius:3px;background:rgba(255,255,255,.55);box-shadow:0 0 0 1px rgba(0,0,0,.35)}
+.rbar{position:absolute;top:calc(var(--sat) + 30px);left:50%;transform:translate(-50%,-14px);opacity:0;pointer-events:none;
+  display:flex;gap:4px;padding:6px;background:rgba(28,28,30,.94);border:1px solid #3a3a3e;border-radius:18px;z-index:4;
+  transition:.18s;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.rbar.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.rbar button{padding:11px 15px;border-radius:12px;font-weight:600;white-space:nowrap}
+.rbar button:active{background:var(--card2)}
+.rbar .x{color:#ff6961}
+.rbar .badge{background:var(--danger);color:#fff;border-radius:9px;padding:1px 7px;font-size:12px;margin-left:6px}
+.rbar .lock.on{color:var(--ok)}
+#console{position:absolute;left:0;right:0;bottom:0;height:38%;background:rgba(10,10,11,.97);border-top:1px solid #3a3a3e;z-index:5;
+  display:flex;flex-direction:column}
+#console .h{display:flex;align-items:center;gap:8px;padding:8px 14px;border-bottom:1px solid var(--line);font-weight:600}
+#console .h span{flex:1}
+#clog{flex:1;overflow:auto;padding:8px 14px calc(var(--sab) + 8px);font:13px/1.45 ui-monospace,Menlo,monospace}
+#clog div{padding:3px 0;border-bottom:1px solid #161618;white-space:pre-wrap;word-break:break-word}
+#clog .warn{color:#ffd60a}#clog .error{color:#ff6961}#clog .info{color:#64d2ff}
+/* modal + sheet */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50;display:flex;align-items:flex-end;justify-content:center;
+  animation:fade .15s}
+.scrim.center{align-items:center}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.box{background:#1c1c1e;border-radius:26px;width:min(560px,calc(100% - 32px));padding:22px;margin-bottom:calc(var(--sab) + 16px);
+  max-height:88%;overflow:auto;animation:up .2s}
+.center .box{margin-bottom:0}
+@keyframes up{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+.box h2{margin:0 0 6px;font-size:22px}
+.box p{margin:0 0 14px;color:var(--muted)}
+.box input[type=text],.box textarea{width:100%;background:#0b0b0c;border:1px solid #3a3a3e;border-radius:14px;padding:14px;font-size:17px;outline:0;margin-bottom:12px}
+.box textarea{height:210px;font-family:ui-monospace,Menlo,monospace;font-size:14px;resize:none}
+.box input:focus,.box textarea:focus{border-color:var(--accent)}
+.bt{display:flex;gap:10px;justify-content:flex-end;margin-top:6px}
+.bt .btn{flex:1;text-align:center}
+.menu{padding:8px}
+.menu h2{padding:12px 14px 4px}
+.menu button{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:16px 14px;font-size:18px;border-radius:14px}
+.menu button:active{background:var(--card2)}
+.menu button.danger{color:var(--danger)}
+.menu svg{flex:none;width:22px;height:22px;fill:currentColor;opacity:.9}
+.toast{position:fixed;left:50%;bottom:calc(var(--sab) + 30px);transform:translateX(-50%);background:#2c2c2e;color:#fff;padding:13px 20px;
+  border-radius:999px;z-index:80;box-shadow:0 8px 24px rgba(0,0,0,.5);font-weight:500;max-width:90%;animation:up .2s}
+@media (max-width:720px){.top{padding-left:14px;padding-right:14px}.seg button{padding:9px 14px}.search{flex:1 1 100%}h1{font-size:32px}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="top">
+    <div class="brand">HTMLBox</div>
+    <div class="seg" id="tabs">
+      <button data-t="all" class="on">My HTML</button>
+      <button data-t="fav">Favorites</button>
+      <button data-t="set">Settings</button>
+    </div>
+    <div class="pill"><span class="n" id="count">0 files</span><button class="plus" id="add" aria-label="Add">+</button></div>
+    <label class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" type="search" placeholder="Search files" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+  </div>
+  <div id="scroller"><h1 id="title">My HTML</h1><div id="view"></div></div>
+</div>
 
+<div id="editor" class="ov" hidden>
+  <div class="ebar">
+    <button class="tb" id="eback">‹ Files</button>
+    <button class="name" id="ename"></button>
+    <button class="tb" id="eundo">Undo</button>
+    <button class="tb" id="eredo">Redo</button>
+    <button class="tb run" id="erun">▶ Run</button>
+  </div>
+  <textarea id="code" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" wrap="off"></textarea>
+  <div class="qbar" id="qbar"></div>
+</div>
+
+<div id="runner" class="ov" hidden>
+  <iframe id="frame" title="Running page" allow="autoplay; fullscreen; gamepad; clipboard-write; accelerometer; gyroscope"></iframe>
+  <button class="grab" id="grab" aria-label="Show controls"><i></i></button>
+  <div class="rbar" id="rbar">
+    <button class="x" id="rclose">✕ Close</button>
+    <button id="rreload">↻ Reload</button>
+    <button id="redit">✎ Edit</button>
+    <button id="rcons">Console<span class="badge" id="rbadge" hidden>0</span></button>
+    <button class="lock" id="rsafe">Isolated: off</button>
+  </div>
+  <div id="console" hidden>
+    <div class="h"><span>Console</span><button class="tb" id="cclear" style="color:var(--accent)">Clear</button><button id="cclose" style="color:var(--accent)">Hide</button></div>
+    <div id="clog"></div>
+  </div>
+</div>
+<input type="file" id="pick" accept=".html,.htm,.xhtml,.txt,text/html,text/plain" multiple hidden>
+<input type="file" id="pickbk" accept=".json,application/json" hidden>
+
+<script>
+"use strict";
+(function(){
+const VERSION = "1.0.0";
+const $ = (s, r = document) => r.querySelector(s);
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+const ICONS = {
+  file:'<svg width="26" height="26" viewBox="0 0 24 24"><path d="M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm7 1.5V9h5.5L13 3.5zM8 13h8v1.6H8zm0 3.4h8V18H8z"/></svg>',
+  play:'<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',
+  edit:'<svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25zM20.7 7.05a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>',
+  star:'<svg viewBox="0 0 24 24"><path d="M12 17.3l-6.2 3.7 1.6-7L2 9.2l7.2-.6L12 2l2.8 6.6 7.2.6-5.4 4.8 1.6 7z"/></svg>',
+  copy:'<svg viewBox="0 0 24 24"><path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z"/></svg>',
+  share:'<svg viewBox="0 0 24 24"><path d="M12 2l5 5-1.4 1.4L13 5.8V15h-2V5.8L8.4 8.4 7 7l5-5zM5 11h2v8h10v-8h2v10H5V11z"/></svg>',
+  trash:'<svg viewBox="0 0 24 24"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>',
+  rename:'<svg viewBox="0 0 24 24"><path d="M4 5h16v2H4zm0 6h10v2H4zm0 6h16v2H4zM17 9l4 3-4 3z"/></svg>',
+  dots:'<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>',
+  paste:'<svg viewBox="0 0 24 24"><path d="M19 2h-4.2a3 3 0 0 0-5.6 0H5a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zm-7 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2zm7 18H5V4h2v3h10V4h2v16z"/></svg>',
+  plus:'<svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/></svg>',
+  import:'<svg viewBox="0 0 24 24"><path d="M5 20h14v-2H5v2zm7-18l-5.5 5.5 1.4 1.4L11 5.8V16h2V5.8l3.1 3.1 1.4-1.4L12 2z" transform="rotate(180 12 11)"/></svg>'
+};
+const STARTER = '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>New page</title>\n<style>\n  body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;background:#101018;color:#fff}\n  button{font-size:20px;padding:14px 24px;border-radius:12px;border:0;background:#4c8dff;color:#fff}\n</style>\n</head>\n<body>\n  <div style="text-align:center">\n    <h1>Hello from HTMLBox</h1>\n    <button id="b">Tap me</button>\n  </div>\n<script>\n  let n = 0;\n  document.getElementById("b").onclick = () => { n++; console.log("taps:", n); };\n<\/script>\n</body>\n</html>\n';
+
+/* ---------- settings ---------- */
+const DEF = {fontSize: 15, wrap: false, autoIndent: true, sameOrigin: true, sort: "recent"};
+let settings = Object.assign({}, DEF);
+try { Object.assign(settings, JSON.parse(localStorage.getItem("htmlbox.settings") || "{}")); } catch (e) {}
+const saveSettings = () => { try { localStorage.setItem("htmlbox.settings", JSON.stringify(settings)); } catch (e) {} };
+
+/* ---------- storage (IndexedDB, with in-memory fallback) ---------- */
+const Store = {
+  db: null, mem: {meta: new Map(), body: new Map()}, usingMemory: false,
+  req: r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }),
+  done: t => new Promise((res, rej) => { t.oncomplete = () => res(); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); }),
+  async open() {
+    try {
+      this.db = await new Promise((res, rej) => {
+        const r = indexedDB.open("htmlbox", 1);
+        r.onupgradeneeded = () => { r.result.createObjectStore("meta", {keyPath: "id"}); r.result.createObjectStore("body"); };
+        r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+      });
+    } catch (e) { this.usingMemory = true; }
+  },
+  async all() {
+    if (this.usingMemory) return [...this.mem.meta.values()];
+    return this.req(this.db.transaction("meta").objectStore("meta").getAll());
+  },
+  async body(id) {
+    if (this.usingMemory) return this.mem.body.get(id) || "";
+    const v = await this.req(this.db.transaction("body").objectStore("body").get(id));
+    return v == null ? "" : v;
+  },
+  async put(meta, body) {
+    if (this.usingMemory) { this.mem.meta.set(meta.id, meta); if (body != null) this.mem.body.set(meta.id, body); return; }
+    const t = this.db.transaction(["meta", "body"], "readwrite");
+    t.objectStore("meta").put(meta);
+    if (body != null) t.objectStore("body").put(body, meta.id);
+    await this.done(t);
+  },
+  async del(id) {
+    if (this.usingMemory) { this.mem.meta.delete(id); this.mem.body.delete(id); return; }
+    const t = this.db.transaction(["meta", "body"], "readwrite");
+    t.objectStore("meta").delete(id); t.objectStore("body").delete(id);
+    await this.done(t);
+  },
+  async clear() {
+    if (this.usingMemory) { this.mem.meta.clear(); this.mem.body.clear(); return; }
+    const t = this.db.transaction(["meta", "body"], "readwrite");
+    t.objectStore("meta").clear(); t.objectStore("body").clear();
+    await this.done(t);
+  }
+};
+
+/* ---------- state ---------- */
+let files = [];
+let tab = "all", query = "";
+let cur = null;          // file open in editor: {meta, dirty, timer}
+let run = null;          // {id, safe, url, from}
+let consoleCount = 0;
+
+/* ---------- helpers ---------- */
+const byteSize = s => new Blob([s]).size;
+function fmtSize(n) {
+  if (n < 1024) return n + " B";
+  if (n < 1048576) return Math.round(n / 1024) + " KB";
+  return (n / 1048576).toFixed(n < 10485760 ? 1 : 0).replace(/\.0$/, "") + " MB";
+}
+function ago(t) {
+  const s = Math.max(0, (Date.now() - t) / 1000);
+  if (s < 60) return "just now";
+  if (s < 3600) return Math.floor(s / 60) + " min ago";
+  if (s < 86400) return Math.floor(s / 3600) + " h ago";
+  if (s < 604800) return Math.floor(s / 86400) + " d ago";
+  return new Date(t).toLocaleDateString();
+}
+function toast(msg, ms = 2200) {
+  const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.appendChild(t);
+  setTimeout(() => t.remove(), ms);
+}
+function uniqueName(name, ignoreId) {
+  name = (name || "untitled").trim().replace(/[\\/:*?"<>|]+/g, "-") || "untitled";
+  if (!/\.(html?|xhtml|txt)$/i.test(name)) name += ".html";
+  const taken = new Set(files.filter(f => f.id !== ignoreId).map(f => f.name.toLowerCase()));
+  if (!taken.has(name.toLowerCase())) return name;
+  const m = name.match(/^(.*?)(\.[^.]+)$/); const base = m[1], ext = m[2];
+  let i = 2; while (taken.has((base + " " + i + ext).toLowerCase())) i++;
+  return base + " " + i + ext;
+}
+function guessName(html) {
+  const m = html.match(/<title[^>]*>([^<]{1,60})<\/title>/i);
+  const t = m && m[1].trim();
+  if (t) return t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "page";
+  const d = new Date(), p = n => String(n).padStart(2, "0");
+  return "pasted-" + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "-" + p(d.getHours()) + p(d.getMinutes());
+}
+async function createFile(name, html, opts = {}) {
+  const now = Date.now();
+  const meta = {id: uid(), name: uniqueName(name), size: byteSize(html), created: now, modified: now, fav: !!opts.fav};
+  await Store.put(meta, html);
+  files.push(meta);
+  return meta;
+}
+
+/* ---------- dialogs ---------- */
+function mount(node, center) {
+  const s = document.createElement("div"); s.className = "scrim" + (center ? " center" : "");
+  s.appendChild(node);
+  document.body.appendChild(s);
+  return s;
+}
+function dialog({title, message, input, value = "", textarea, taValue = "", ok = "OK", cancel = "Cancel", danger = false}) {
+  return new Promise(resolve => {
+    const box = document.createElement("div"); box.className = "box";
+    const h = document.createElement("h2"); h.textContent = title; box.appendChild(h);
+    if (message) { const p = document.createElement("p"); p.textContent = message; box.appendChild(p); }
+    let inp = null, ta = null;
+    if (input) { inp = document.createElement("input"); inp.type = "text"; inp.value = value; inp.placeholder = input;
+      inp.autocapitalize = "off"; inp.autocomplete = "off"; inp.spellcheck = false; box.appendChild(inp); }
+    if (textarea) { ta = document.createElement("textarea"); ta.value = taValue; ta.placeholder = textarea; ta.spellcheck = false;
+      ta.autocapitalize = "off"; box.appendChild(ta); }
+    const bt = document.createElement("div"); bt.className = "bt";
+    const c = document.createElement("button"); c.className = "btn sec"; c.textContent = cancel;
+    const o = document.createElement("button"); o.className = "btn" + (danger ? " danger" : ""); o.textContent = ok;
+    if (cancel) bt.appendChild(c); bt.appendChild(o); box.appendChild(bt);
+    const scrim = mount(box, true);
+    const finish = v => { scrim.remove(); resolve(v); };
+    c.onclick = () => finish(null);
+    o.onclick = () => finish({value: inp ? inp.value : "", text: ta ? ta.value : ""});
+    scrim.addEventListener("pointerdown", e => { if (e.target === scrim && cancel) finish(null); });
+    if (inp) { setTimeout(() => { inp.focus(); inp.select(); }, 60); inp.onkeydown = e => { if (e.key === "Enter") o.click(); }; }
+  });
+}
+function sheet(title, items) {
+  const box = document.createElement("div"); box.className = "box menu";
+  if (title) { const h = document.createElement("h2"); h.textContent = title; box.appendChild(h); }
+  const scrim = mount(box, false);
+  const close = () => scrim.remove();
+  items.forEach(it => {
+    const b = document.createElement("button"); if (it.danger) b.className = "danger";
+    b.innerHTML = (ICONS[it.icon] || "") ; const s = document.createElement("span"); s.textContent = it.label; b.appendChild(s);
+    b.onclick = () => { close(); it.fn(); };
+    box.appendChild(b);
+  });
+  scrim.addEventListener("pointerdown", e => { if (e.target === scrim) close(); });
+}
+
+/* ---------- library UI ---------- */
+function visible() {
+  let a = files.slice();
+  if (tab === "fav") a = a.filter(f => f.fav);
+  if (query) a = a.filter(f => f.name.toLowerCase().includes(query));
+  if (settings.sort === "name") a.sort((x, y) => x.name.localeCompare(y.name, undefined, {numeric: true}));
+  else if (settings.sort === "size") a.sort((x, y) => y.size - x.size);
+  else a.sort((x, y) => y.modified - x.modified);
+  return a;
+}
+function render() {
+  $("#count").textContent = files.length + (files.length === 1 ? " file" : " files");
+  $("#title").textContent = tab === "all" ? "My HTML" : tab === "fav" ? "Favorites" : "Settings";
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.t === tab));
+  $(".search").style.visibility = tab === "set" ? "hidden" : "visible";
+  const view = $("#view"); view.textContent = "";
+  if (tab === "set") return renderSettings(view);
+  const list = visible();
+  if (!list.length) {
+    const e = document.createElement("div"); e.className = "card empty";
+    e.innerHTML = "<h2></h2><div></div>";
+    e.querySelector("h2").textContent = query ? "No matches" : tab === "fav" ? "No favorites yet" : "No files yet";
+    e.lastChild.textContent = query ? "Try a different search." : tab === "fav" ? "Tap the star on a file to pin it here." : "Create a page, paste some code, or import .html files.";
+    if (!query && tab === "all") {
+      const c = document.createElement("div"); c.className = "cta";
+      [["New HTML", newFile], ["Paste code", pasteCode], ["Import files", () => $("#pick").click()]].forEach(([l, fn], i) => {
+        const b = document.createElement("button"); b.className = "btn" + (i ? " sec" : ""); b.textContent = l; b.onclick = fn; c.appendChild(b);
+      });
+      e.appendChild(c);
+    }
+    view.appendChild(e); return;
+  }
+  const card = document.createElement("div"); card.className = "card";
+  const frag = document.createDocumentFragment();
+  list.forEach(f => {
+    const row = document.createElement("div"); row.className = "row";
+    row.innerHTML = '<div class="ico">' + ICONS.file + '</div><div class="rmain"><div class="rname"></div><div class="rmeta"></div></div>' +
+      '<button class="ibtn fav" aria-label="Favorite"></button><button class="ibtn more" aria-label="More">' + ICONS.dots + '</button>';
+    row.querySelector(".rname").textContent = f.name;
+    row.querySelector(".rmeta").textContent = fmtSize(f.size) + " · " + ago(f.modified);
+    const fav = row.querySelector(".fav");
+    fav.innerHTML = f.fav ? '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M12 17.3l-6.2 3.7 1.6-7L2 9.2l7.2-.6L12 2l2.8 6.6 7.2.6-5.4 4.8 1.6 7z"/></svg>' :
+      '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 17.3l-6.2 3.7 1.6-7L2 9.2l7.2-.6L12 2l2.8 6.6 7.2.6-5.4 4.8 1.6 7z"/></svg>';
+    if (!f.fav) fav.style.color = "#5c5c61";
+    fav.onclick = e => { e.stopPropagation(); toggleFav(f); };
+    row.querySelector(".more").onclick = e => { e.stopPropagation(); fileMenu(f); };
+    row.onclick = () => runFile(f.id, "list");
+    frag.appendChild(row);
+  });
+  card.appendChild(frag); view.appendChild(card);
+}
+async function toggleFav(f) { f.fav = !f.fav; await Store.put(f, null); render(); }
+function fileMenu(f) {
+  sheet(f.name, [
+    {icon: "play", label: "Run", fn: () => runFile(f.id, "list")},
+    {icon: "edit", label: "Edit code", fn: () => openEditor(f.id)},
+    {icon: "rename", label: "Rename", fn: () => renameFile(f)},
+    {icon: "star", label: f.fav ? "Remove from favorites" : "Add to favorites", fn: () => toggleFav(f)},
+    {icon: "copy", label: "Duplicate", fn: async () => { const b = await Store.body(f.id); await createFile(f.name.replace(/(\.[^.]+)$/, " copy$1"), b, {fav: false}); render(); toast("Duplicated"); }},
+    {icon: "share", label: "Share / export", fn: () => exportFile(f)},
+    {icon: "trash", label: "Delete", danger: true, fn: () => deleteFile(f)}
+  ]);
+}
+async function renameFile(f) {
+  const r = await dialog({title: "Rename", input: "File name", value: f.name, ok: "Rename"});
+  if (!r || !r.value.trim()) return;
+  f.name = uniqueName(r.value, f.id); f.modified = Date.now(); await Store.put(f, null);
+  if (cur && cur.meta.id === f.id) $("#ename").textContent = f.name;
+  render();
+}
+async function deleteFile(f) {
+  const r = await dialog({title: "Delete file?", message: f.name + " will be removed from this device.", ok: "Delete", danger: true});
+  if (!r) return;
+  await Store.del(f.id); files = files.filter(x => x.id !== f.id); render(); toast("Deleted");
+}
+async function exportFile(f) {
+  const body = await Store.body(f.id);
+  const file = new File([body], f.name, {type: "text/html"});
+  try {
+    if (navigator.canShare && navigator.canShare({files: [file]})) { await navigator.share({files: [file], title: f.name}); return; }
+  } catch (e) { if (e && e.name === "AbortError") return; }
+  try {
+    const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = f.name; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); toast("Exported " + f.name);
+  } catch (e) { toast("Export isn't available here"); }
+}
+
+/* ---------- add flows ---------- */
+function addMenu() {
+  sheet("Add", [
+    {icon: "plus", label: "New HTML file", fn: newFile},
+    {icon: "paste", label: "Paste code", fn: pasteCode},
+    {icon: "import", label: "Import .html files", fn: () => $("#pick").click()}
+  ]);
+}
+async function newFile() {
+  const r = await dialog({title: "New HTML file", input: "File name", value: "my-page.html", ok: "Create"});
+  if (!r) return;
+  const m = await createFile(r.value || "my-page.html", STARTER); render(); openEditor(m.id);
+}
+async function pasteCode() {
+  let text = "";
+  try { text = (await navigator.clipboard.readText()) || ""; } catch (e) {}
+  const r = await dialog({title: "Paste code", message: text ? "Clipboard text was pasted below. Check it, name it, and save." : "Paste your HTML below.",
+    input: "File name", value: guessName(text) + ".html", textarea: "Paste HTML here", taValue: text, ok: "Save & run"});
+  if (!r) return;
+  if (!r.text.trim()) { toast("Nothing to save"); return; }
+  const m = await createFile(r.value || guessName(r.text), r.text); render(); runFile(m.id, "list");
+}
+async function importFiles(list) {
+  let n = 0, last = null;
+  for (const f of list) {
+    try { const text = await f.text(); last = await createFile(f.name, text); n++; } catch (e) { toast("Couldn't read " + f.name); }
+  }
+  render();
+  if (n) toast("Imported " + n + (n === 1 ? " file" : " files"));
+  return last;
+}
+
+/* ---------- editor ---------- */
+const code = $("#code");
+const QKEYS = ["Tab", "<", ">", "/", "=", '"', "'", "{", "}", "(", ")", "[", "]", ";", ":", "#", ".", ",", "!", "$", "`", "_", "\\"];
+(function buildQbar() {
+  const q = $("#qbar");
+  QKEYS.forEach(k => {
+    const b = document.createElement("button"); b.textContent = k === "Tab" ? "⇥" : k; b.setAttribute("aria-label", k === "Tab" ? "Tab" : k);
+    b.addEventListener("pointerdown", e => e.preventDefault());
+    b.onclick = () => { code.focus(); insert(k === "Tab" ? "  " : k); };
+    q.appendChild(b);
+  });
+})();
+function insert(s) {
+  if (!document.execCommand || !document.execCommand("insertText", false, s)) {
+    const a = code.selectionStart, b = code.selectionEnd; code.setRangeText(s, a, b, "end"); code.dispatchEvent(new Event("input"));
+  }
+}
+function applyEditorPrefs() {
+  document.documentElement.style.setProperty("--fs", settings.fontSize + "px");
+  code.setAttribute("wrap", settings.wrap ? "soft" : "off"); code.style.whiteSpace = settings.wrap ? "pre-wrap" : "pre";
+}
+async function openEditor(id) {
+  if (cur) await closeEditor();
+  const meta = files.find(f => f.id === id); if (!meta) return;
+  const body = await Store.body(id);
+  cur = {meta, dirty: false, timer: 0};
+  applyEditorPrefs();
+  code.value = body; $("#ename").textContent = meta.name;
+  $("#editor").hidden = false; code.scrollTop = 0; code.setSelectionRange(0, 0);
+  if (meta.size > 2 * 1048576) toast("Large file: typing may be slow. Running is unaffected.", 3500);
+  fitViewport();
+}
+async function flushSave() {
+  if (!cur) return;
+  clearTimeout(cur.timer);
+  if (!cur.dirty) return;
+  cur.dirty = false;
+  const text = code.value;
+  cur.meta.size = byteSize(text); cur.meta.modified = Date.now();
+  await Store.put(cur.meta, text);
+}
+async function closeEditor() {
+  await flushSave(); $("#editor").hidden = true; cur = null; code.value = ""; render();
+}
+code.addEventListener("input", () => {
+  if (!cur) return; cur.dirty = true; clearTimeout(cur.timer); cur.timer = setTimeout(flushSave, 700);
+});
+code.addEventListener("keydown", e => {
+  if (e.key === "Tab") { e.preventDefault(); insert("  "); return; }
+  if (e.key === "Enter" && settings.autoIndent && !e.metaKey && !e.ctrlKey && !e.isComposing) {
+    const pos = code.selectionStart, before = code.value.slice(0, pos);
+    const line = before.slice(before.lastIndexOf("\n") + 1);
+    let indent = (line.match(/^[ \t]*/) || [""])[0];
+    if (/[{\[(>]\s*$/.test(line) && !/<\/|\/>|<(br|hr|img|input|meta|link)\b/i.test(line)) indent += "  ";
+    if (indent || true) { e.preventDefault(); insert("\n" + indent); }
+  }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") { e.preventDefault(); flushSave().then(() => toast("Saved", 900)); }
+  if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); $("#erun").click(); }
+});
+$("#eback").onclick = closeEditor;
+$("#ename").onclick = () => cur && renameFile(cur.meta);
+$("#eundo").onclick = () => { code.focus(); document.execCommand("undo"); };
+$("#eredo").onclick = () => { code.focus(); document.execCommand("redo"); };
+$("#erun").onclick = async () => { if (!cur) return; await flushSave(); runFile(cur.meta.id, "editor"); };
+function fitViewport() {
+  const vv = window.visualViewport; const root = document.documentElement.style;
+  if (!vv) return;
+  root.setProperty("--vh", vv.height + "px"); root.setProperty("--vt", vv.offsetTop + "px");
+}
+if (window.visualViewport) { visualViewport.addEventListener("resize", fitViewport); visualViewport.addEventListener("scroll", fitViewport); }
+window.addEventListener("pagehide", () => { flushSave(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) flushSave(); });
+
+/* ---------- runner ---------- */
+const HOOK = '<script>(function(){var p=parent;function s(l,a){try{p.postMessage({__hb:1,l:l,a:Array.prototype.map.call(a,function(x){try{return typeof x==="string"?x:(x instanceof Error?(x.stack||String(x)):JSON.stringify(x))}catch(e){return String(x)}})},"*")}catch(e){}}' +
+  '["log","info","warn","error"].forEach(function(k){var o=console[k];console[k]=function(){s(k,arguments);if(o)o.apply(console,arguments)}});' +
+  'window.addEventListener("error",function(e){s("error",[e.message+" ("+String(e.filename||"").split("/").pop()+":"+e.lineno+")"])});' +
+  'window.addEventListener("unhandledrejection",function(e){s("error",["Unhandled promise: "+(e.reason&&e.reason.message||e.reason)])})})();<\/script>';
+function withHook(html) {
+  let m = html.match(/<head[^>]*>/i);
+  if (m) return html.slice(0, m.index + m[0].length) + HOOK + html.slice(m.index + m[0].length);
+  m = html.match(/<html[^>]*>/i) || html.match(/<!doctype[^>]*>/i);
+  if (m) return html.slice(0, m.index + m[0].length) + HOOK + html.slice(m.index + m[0].length);
+  return HOOK + html;
+}
+const frame = $("#frame"), rbar = $("#rbar");
+let hideTimer = 0;
+function showBar(sticky) {
+  rbar.classList.add("show"); clearTimeout(hideTimer);
+  if (!sticky) hideTimer = setTimeout(() => rbar.classList.remove("show"), 3500);
+}
+function sandboxFor(safe) {
+  return "allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-pointer-lock allow-downloads allow-orientation-lock allow-presentation" + (safe ? "" : " allow-same-origin");
+}
+function updateSafeBtn() {
+  const b = $("#rsafe"); b.textContent = "Isolated: " + (run && run.safe ? "on" : "off"); b.classList.toggle("on", !!(run && run.safe));
+}
+async function runFile(id, from) {
+  const meta = files.find(f => f.id === id); if (!meta) return;
+  const html = await Store.body(id);
+  startRun(meta.id, html, from, !settings.sameOrigin);
+}
+function startRun(id, html, from, safe) {
+  stopRun(true);
+  run = {id, safe, from, html, url: null};
+  consoleCount = 0; $("#clog").textContent = ""; $("#rbadge").hidden = true; $("#console").hidden = true;
+  const url = URL.createObjectURL(new Blob([withHook(html)], {type: "text/html"}));
+  run.url = url;
+  frame.setAttribute("sandbox", sandboxFor(safe));
+  frame.src = url;
+  $("#runner").hidden = false; updateSafeBtn(); showBar(false);
+}
+function stopRun(keepOverlay) {
+  if (run && run.url) URL.revokeObjectURL(run.url);
+  frame.removeAttribute("src"); frame.src = "about:blank";
+  if (!keepOverlay) $("#runner").hidden = true;
+  run = null;
+}
+function closeRun() {
+  const from = run && run.from, id = run && run.id; stopRun(false); rbar.classList.remove("show");
+  if (from === "editor" && cur) { $("#editor").hidden = false; }
+  else render();
+  void id;
+}
+$("#grab").onclick = () => rbar.classList.contains("show") ? rbar.classList.remove("show") : showBar(false);
+$("#rclose").onclick = closeRun;
+$("#rreload").onclick = async () => { if (!run) return; const meta = files.find(f => f.id === run.id); const html = meta ? await Store.body(run.id) : run.html; startRun(run.id, html, run.from, run.safe); };
+$("#redit").onclick = () => { const id = run && run.id; stopRun(false); rbar.classList.remove("show"); if (id) { if (cur && cur.meta.id === id) $("#editor").hidden = false; else openEditor(id); } };
+$("#rsafe").onclick = () => { if (!run) return; startRun(run.id, run.html, run.from, !run.safe); showBar(false); };
+$("#rcons").onclick = () => { const c = $("#console"); c.hidden = !c.hidden; $("#rbadge").hidden = true; consoleCount = 0; showBar(false); };
+$("#cclose").onclick = () => { $("#console").hidden = true; };
+$("#cclear").onclick = () => { $("#clog").textContent = ""; $("#rbadge").hidden = true; consoleCount = 0; };
+window.addEventListener("message", e => {
+  const d = e.data; if (!d || d.__hb !== 1 || e.source !== frame.contentWindow) return;
+  const line = document.createElement("div"); line.className = d.l; line.textContent = (d.a || []).join(" ");
+  const log = $("#clog"); log.appendChild(line); if (log.children.length > 500) log.removeChild(log.firstChild);
+  log.scrollTop = log.scrollHeight;
+  if ($("#console").hidden && (d.l === "error" || d.l === "warn")) { consoleCount++; const b = $("#rbadge"); b.hidden = false; b.textContent = consoleCount; }
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape" && run) closeRun(); });
+
+/* ---------- settings screen ---------- */
+function toggleRow(label, sub, key, after) {
+  const row = document.createElement("div"); row.className = "set";
+  row.innerHTML = '<div class="l"></div><div class="sw"></div>';
+  row.firstChild.textContent = label; if (sub) { const s = document.createElement("small"); s.textContent = sub; row.firstChild.appendChild(s); }
+  const sw = row.lastChild; sw.classList.toggle("on", !!settings[key]); sw.setAttribute("role", "switch");
+  row.onclick = () => { settings[key] = !settings[key]; sw.classList.toggle("on", settings[key]); saveSettings(); if (after) after(); };
+  return row;
+}
+function sect(title, ...rows) {
+  const s = document.createElement("div"); s.className = "sect"; const h = document.createElement("h3"); h.textContent = title;
+  const c = document.createElement("div"); c.className = "card"; rows.forEach(r => c.appendChild(r)); s.append(h, c); return s;
+}
+function actionRow(label, sub, fn, danger) {
+  const row = document.createElement("div"); row.className = "set"; row.style.cursor = "pointer";
+  row.innerHTML = '<div class="l"></div>'; row.firstChild.textContent = label; if (danger) row.firstChild.style.color = "var(--danger)";
+  if (sub) { const s = document.createElement("small"); s.textContent = sub; row.firstChild.appendChild(s); }
+  row.onclick = fn; return row;
+}
+function renderSettings(view) {
+  const fs = document.createElement("div"); fs.className = "set";
+  fs.innerHTML = '<div class="l">Editor font size<small></small></div><input type="range" min="12" max="24" step="1">';
+  const rng = fs.querySelector("input"), sm = fs.querySelector("small"); rng.value = settings.fontSize; sm.textContent = settings.fontSize + " pt";
+  rng.oninput = () => { settings.fontSize = +rng.value; sm.textContent = rng.value + " pt"; saveSettings(); applyEditorPrefs(); };
+  const sortRow = document.createElement("div"); sortRow.className = "set";
+  sortRow.innerHTML = '<div class="l">Sort files by</div><select><option value="recent">Recently edited</option><option value="name">Name</option><option value="size">Size</option></select>';
+  const sel = sortRow.querySelector("select"); sel.value = settings.sort; sel.onchange = () => { settings.sort = sel.value; saveSettings(); };
+  const store = document.createElement("div"); store.className = "set";
+  store.innerHTML = '<div class="l">Storage used<small>Calculating…</small></div>';
+  const total = files.reduce((a, f) => a + f.size, 0);
+  store.firstChild.lastChild.textContent = fmtSize(total) + " in " + files.length + (files.length === 1 ? " file" : " files") + (Store.usingMemory ? " · saving is unavailable (private mode?)" : "");
+  view.append(
+    sect("Editor", fs, toggleRow("Wrap long lines", null, "wrap", applyEditorPrefs), toggleRow("Auto-indent", "Keeps your indentation when you press return", "autoIndent")),
+    sect("Running pages", toggleRow("Let pages save data", "Allows localStorage and cookies so games and apps can keep progress. Turn off to run untrusted code isolated. You can also flip this per run from the bar at the top of a running page.", "sameOrigin")),
+    sect("Library", sortRow, store),
+    sect("Backup", actionRow("Export all files", "Saves everything as one .json file", exportAll), actionRow("Import backup", "Restore from a HTMLBox .json backup", () => $("#pickbk").click())),
+    sect("Danger zone", actionRow("Delete all files", "Cannot be undone", deleteAll, true)),
+    sect("About", (() => { const r = document.createElement("div"); r.className = "set"; r.innerHTML = '<div class="l">HTMLBox ' + VERSION + '<small>Free. No ads, no accounts. Your files stay on this device.</small></div>'; return r; })())
+  );
+}
+async function exportAll() {
+  if (!files.length) { toast("Nothing to export"); return; }
+  const out = {app: "htmlbox", version: 1, exported: new Date().toISOString(), files: []};
+  for (const f of files) out.files.push({name: f.name, fav: f.fav, created: f.created, modified: f.modified, html: await Store.body(f.id)});
+  const file = new File([JSON.stringify(out)], "htmlbox-backup.json", {type: "application/json"});
+  try { if (navigator.canShare && navigator.canShare({files: [file]})) { await navigator.share({files: [file]}); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+  try { const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); toast("Backup exported"); }
+  catch (e) { toast("Export isn't available here"); }
+}
+async function importBackup(file) {
+  try {
+    const data = JSON.parse(await file.text());
+    if (!data || data.app !== "htmlbox" || !Array.isArray(data.files)) throw new Error("bad");
+    let n = 0;
+    for (const f of data.files) { if (typeof f.html !== "string" || typeof f.name !== "string") continue;
+      const m = await createFile(f.name, f.html, {fav: !!f.fav}); if (f.modified) { m.modified = f.modified; await Store.put(m, null); } n++; }
+    render(); toast("Restored " + n + (n === 1 ? " file" : " files"));
+  } catch (e) { toast("That isn't a valid HTMLBox backup"); }
+}
+async function deleteAll() {
+  const r = await dialog({title: "Delete all files?", message: "Every file in HTMLBox will be removed from this device. Export a backup first if you might need them.", ok: "Delete everything", danger: true});
+  if (!r) return; await Store.clear(); files = []; render(); toast("All files deleted");
+}
+
+/* ---------- wiring ---------- */
+$("#tabs").onclick = e => { const b = e.target.closest("button"); if (!b) return; tab = b.dataset.t; render(); $("#scroller").scrollTop = 0; };
+$("#add").onclick = addMenu;
+$("#q").addEventListener("input", e => { query = e.target.value.trim().toLowerCase(); render(); });
+$("#pick").addEventListener("change", async e => { const l = [...e.target.files]; e.target.value = ""; if (l.length) await importFiles(l); });
+$("#pickbk").addEventListener("change", async e => { const f = e.target.files[0]; e.target.value = ""; if (f) await importBackup(f); });
+
+/* test hook (harmless): lets automated tests read state */
+window.__htmlbox = {get files() { return files; }, Store};
+
+(async function init() {
+  await Store.open();
+  try { files = await Store.all(); } catch (e) { files = []; }
+  if (Store.usingMemory) toast("Storage is unavailable, so files won't be kept after closing.", 4500);
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+  applyEditorPrefs(); render();
+})();
+})();
+</script>
+</body>
+</html>
