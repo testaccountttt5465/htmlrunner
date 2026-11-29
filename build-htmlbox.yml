@@ -1,0 +1,180 @@
+# Builds HTMLBox: a free HTML runner/editor for iPad (Capacitor + WKWebView).
+# You only need two files in the repo: app/index.html (the whole app) and this workflow.
+# The workflow generates the Xcode project itself, builds an UNSIGNED IPA, checks it,
+# then installs a separate simulator build on an iPad simulator and screenshots it.
+#
+# STATUS: the app (app/index.html) was tested in desktop Chromium only. This workflow has
+# NOT been run yet; its YAML/shell syntax and the icon generator were checked offline.
+# Nothing here has run on a real iPad or in WebKit.
+name: build-htmlbox
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      DD: ${{ github.workspace }}/dd
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Environment
+        run: |
+          sw_vers; xcodebuild -version; node -v; pod --version
+          test -f app/index.html || { echo "app/index.html is missing"; exit 1; }
+          wc -c app/index.html
+
+      - name: Generate Capacitor iOS project
+        run: |
+          mkdir -p build && cd build
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund @capacitor/core@7 @capacitor/cli@7 @capacitor/ios@7
+          mkdir www && cp ../app/index.html www/index.html
+          cat > capacitor.config.json <<'JSON'
+          {
+            "appId": "com.htmlbox.app",
+            "appName": "HTMLBox",
+            "webDir": "www",
+            "backgroundColor": "#000000",
+            "ios": { "contentInset": "never", "backgroundColor": "#000000", "scrollEnabled": false }
+          }
+          JSON
+          npx cap add ios
+          ls ios/App
+
+      - name: App icon (generated, pure Python)
+        run: |
+          cd build
+          cat > icon.py <<'PY'
+          import math, struct, zlib
+          N = 1024
+          segs = [((330, 330), (190, 512)), ((190, 512), (330, 694)), ((694, 330), (834, 512)), ((834, 512), (694, 694)), ((580, 280), (444, 744))]
+          HW = 38
+          def dist(px, py, a, b):
+              ax, ay = a; bx, by = b
+              dx, dy = bx - ax, by - ay
+              t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)))
+              return math.hypot(px - (ax + t * dx), py - (ay + t * dy))
+          rows = []
+          for y in range(N):
+              row = bytearray([0])
+              for x in range(N):
+                  t = (x + y) / (2.0 * N)
+                  r, g, b = int(76 + 102 * t), int(201 - 109 * t), 255
+                  if 140 <= x <= 890 and 240 <= y <= 790:
+                      d = min(dist(x, y, s[0], s[1]) for s in segs)
+                      a = max(0.0, min(1.0, HW + 0.5 - d))
+                      if a > 0:
+                          r, g, b = int(r + (255 - r) * a), int(g + (255 - g) * a), int(b + (255 - b) * a)
+                  row += bytes((r, g, b))
+              rows.append(bytes(row))
+          def chunk(k, d):
+              c = struct.pack(">I", len(d)) + k + d
+              return c + struct.pack(">I", zlib.crc32(k + d) & 0xffffffff)
+          png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", N, N, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(b"".join(rows), 6)) + chunk(b"IEND", b"")
+          open("icon.png", "wb").write(png)
+          print("icon.png", len(png), "bytes")
+          PY
+          python3 icon.py
+          SET=ios/App/App/Assets.xcassets/AppIcon.appiconset
+          ls "$SET"
+          cat "$SET/Contents.json"
+          ICON=$(find "$SET" -name '*.png' | head -1)
+          test -n "$ICON" || { echo "no icon slot found in $SET"; exit 1; }
+          cp icon.png "$ICON"; echo "icon written to $ICON"
+
+      - name: Configure Info.plist
+        run: |
+          cd build
+          PL=ios/App/App/Info.plist
+          PB=/usr/libexec/PlistBuddy
+          $PB -c "Delete :UIUserInterfaceStyle" "$PL" 2>/dev/null || true
+          $PB -c "Add :UIUserInterfaceStyle string Dark" "$PL"
+          $PB -c "Delete :NSAppTransportSecurity" "$PL" 2>/dev/null || true
+          $PB -c "Add :NSAppTransportSecurity dict" "$PL"
+          $PB -c "Add :NSAppTransportSecurity:NSAllowsArbitraryLoadsInWebContent bool true" "$PL"
+          $PB -c "Set :CFBundleDisplayName HTMLBox" "$PL" || $PB -c "Add :CFBundleDisplayName string HTMLBox" "$PL"
+          plutil -p "$PL"
+
+      - name: Sync web assets
+        run: cd build && npx cap sync ios
+
+      - name: Build unsigned device app
+        run: |
+          set -o pipefail
+          cd build/ios/App
+          if [ -d App.xcworkspace ]; then TARGET="-workspace App.xcworkspace"; else TARGET="-project App.xcodeproj"; fi
+          xcodebuild $TARGET -scheme App -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath "$DD/device" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee "$GITHUB_WORKSPACE/xcodebuild-device.log" | tail -40
+
+      - name: Package unsigned IPA
+        run: |
+          APP="$DD/device/Build/Products/Release-iphoneos/App.app"
+          test -d "$APP" || { echo "App.app not found"; find "$DD/device/Build/Products" -maxdepth 3; exit 1; }
+          rm -rf Payload && mkdir Payload && cp -R "$APP" Payload/
+          zip -qry HTMLBox-unsigned.ipa Payload
+          ls -la HTMLBox-unsigned.ipa
+
+      - name: Verify the IPA contents
+        run: |
+          set -e
+          rm -rf chk && mkdir chk && unzip -q HTMLBox-unsigned.ipa -d chk
+          A=chk/Payload/App.app
+          echo "== bundle"; plutil -p "$A/Info.plist" | grep -E 'CFBundleIdentifier|CFBundleDisplayName|MinimumOSVersion|UIDeviceFamily|UIUserInterfaceStyle|CFBundleShortVersionString'
+          echo "== binary"; file "$A/App"; lipo -info "$A/App"
+          lipo -info "$A/App" | grep -q arm64
+          echo "== web assets"; find "$A/public" -maxdepth 1 -type f
+          cmp "$A/public/index.html" app/index.html && echo "bundled index.html matches app/index.html"
+          SIZE=$(stat -f%z HTMLBox-unsigned.ipa); echo "IPA bytes: $SIZE"
+          test "$SIZE" -gt 500000
+          echo "== signature (expected: unsigned)"; codesign -dv "$A" 2>&1 | head -3 || true
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v5
+        with:
+          name: HTMLBox-unsigned-ipa
+          path: HTMLBox-unsigned.ipa
+          if-no-files-found: error
+
+      - name: Build for iPad simulator
+        run: |
+          set -o pipefail
+          cd build/ios/App
+          if [ -d App.xcworkspace ]; then TARGET="-workspace App.xcworkspace"; else TARGET="-project App.xcodeproj"; fi
+          xcodebuild $TARGET -scheme App -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$DD/sim" \
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee "$GITHUB_WORKSPACE/xcodebuild-sim.log" | tail -20
+          test -d "$DD/sim/Build/Products/Debug-iphonesimulator/App.app"
+
+      - name: Launch on iPad simulator and screenshot
+        run: |
+          set -e
+          mkdir -p shots
+          UDID=$(xcrun simctl list devices available | grep -m1 'iPad' | grep -Eo '[0-9A-F]{8}-([0-9A-F]{4}-){3}[0-9A-F]{12}')
+          echo "simulator: $UDID"; test -n "$UDID"
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "$DD/sim/Build/Products/Debug-iphonesimulator/App.app"
+          xcrun simctl launch "$UDID" com.htmlbox.app
+          sleep 10
+          xcrun simctl io "$UDID" screenshot shots/launch.png
+          xcrun simctl spawn "$UDID" launchctl list | grep -i com.htmlbox || { echo "app is not running"; exit 1; }
+          ls -la shots
+
+      - name: Upload logs and screenshot
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: htmlbox-diagnostics
+          if-no-files-found: ignore
+          path: |
+            shots/
+            xcodebuild-device.log
+            xcodebuild-sim.log
